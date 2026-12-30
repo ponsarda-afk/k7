@@ -6,6 +6,7 @@ import android.content.SharedPreferences;
 import android.media.MediaMetadataRetriever;
 import android.net.Uri;
 import android.os.Build;
+import android.os.Bundle;
 import android.os.Environment;
 import android.os.Handler;
 import android.os.Looper;
@@ -31,8 +32,6 @@ import com.getcapacitor.annotation.CapacitorPlugin;
 import com.getcapacitor.annotation.Permission;
 import com.getcapacitor.annotation.PermissionCallback;
 import com.google.common.util.concurrent.ListenableFuture;
-
-import org.json.JSONObject;
 
 import java.io.File;
 import java.io.FileOutputStream;
@@ -67,7 +66,6 @@ public class K7Player extends Plugin {
     private MediaController ctl;
     private SharedPreferences prefs;
     private String bookId = null;
-    private long lastSaved = 0;
 
     private static final String AUDIO_EXT = "mp3|m4a|m4b|ogg|oga|opus|flac|wav|aac|webm|mka";
     private static final String IMG_EXT = "jpg|jpeg|png|webp";
@@ -89,7 +87,15 @@ public class K7Player extends Plugin {
 
     private void connect() {
         SessionToken token = new SessionToken(getContext(), new ComponentName(getContext(), K7PlaybackService.class));
-        future = new MediaController.Builder(getContext(), token).buildAsync();
+        future = new MediaController.Builder(getContext(), token)
+            .setListener(new MediaController.Listener() {
+                @Override
+                public void onDisconnected(MediaController c) { // service arrêté par Android : on se reconnectera à la prochaine commande
+                    main.removeCallbacks(ticker);
+                    ctl = null;
+                    future = null;
+                }
+            }).buildAsync();
         future.addListener(() -> {
             try {
                 ctl = future.get();
@@ -112,7 +118,6 @@ public class K7Player extends Plugin {
         public void run() {
             if (ctl != null && ctl.isPlaying()) {
                 notifyListeners("time", state(ctl));
-                savePos(false);
             }
             main.postDelayed(this, 1000);
         }
@@ -126,7 +131,6 @@ public class K7Player extends Plugin {
                 Player.EVENT_PLAYBACK_PARAMETERS_CHANGED, Player.EVENT_POSITION_DISCONTINUITY)) {
                 if (ctl != null) notifyListeners("state", state(ctl));
             }
-            if (ev.contains(Player.EVENT_PLAY_WHEN_READY_CHANGED) && !p.getPlayWhenReady()) savePos(true);
             if (ev.contains(Player.EVENT_PLAYBACK_STATE_CHANGED) && p.getPlaybackState() == Player.STATE_ENDED) {
                 notifyListeners("ended", new JSObject());
             }
@@ -138,7 +142,6 @@ public class K7Player extends Plugin {
                 JSObject o = new JSObject();
                 o.put("index", ctl.getCurrentMediaItemIndex());
                 notifyListeners("advance", o);
-                savePos(true);
             }
         }
 
@@ -161,23 +164,10 @@ public class K7Player extends Plugin {
         o.put("state", c.getPlaybackState());
         o.put("rate", c.getPlaybackParameters().speed);
         o.put("count", c.getMediaItemCount());
-        o.put("book", bookId);
+        MediaItem cur = c.getCurrentMediaItem(); // le livre voyage avec la piste : connu même si la page a été recréée
+        String id = cur == null || cur.mediaMetadata.extras == null ? null : cur.mediaMetadata.extras.getString(K7PlaybackService.BOOK);
+        o.put("book", id != null ? id : bookId);
         return o;
-    }
-
-    // sauvegarde de secours côté Android : si la page est figée ou tuée, la position n'est pas perdue
-    private void savePos(boolean force) {
-        if (ctl == null || bookId == null || ctl.getMediaItemCount() == 0) return;
-        long now = System.currentTimeMillis();
-        if (!force && now - lastSaved < 4000) return;
-        lastSaved = now;
-        try {
-            JSONObject o = new JSONObject();
-            o.put("file", ctl.getCurrentMediaItemIndex());
-            o.put("t", Math.round(ctl.getCurrentPosition() / 100.0) / 10.0);
-            o.put("last", now);
-            prefs.edit().putString("p:" + bookId, o.toString()).apply();
-        } catch (Exception ignored) { }
     }
 
     /* ---------------- commandes du lecteur ---------------- */
@@ -195,7 +185,8 @@ public class K7Player extends Plugin {
             if (art != null && !art.isEmpty()) {
                 try { artBytes = Base64.decode(art, Base64.DEFAULT); } catch (Exception ignored) { }
             }
-            List<String> names = new ArrayList<>();
+            Bundle extras = new Bundle();
+            extras.putString(K7PlaybackService.BOOK, call.getString("bookId", ""));
             JSArray chap = call.getArray("names");
             for (int i = 0; i < uris.length(); i++) {
                 String path = uris.getString(i);
@@ -204,7 +195,8 @@ public class K7Player extends Plugin {
                     .setTitle(title)
                     .setArtist(artist)
                     .setAlbumTitle(sub)
-                    .setDisplayTitle(title);
+                    .setDisplayTitle(title)
+                    .setExtras(extras);
                 if (artBytes != null) md.setArtworkData(artBytes, MediaMetadata.PICTURE_TYPE_FRONT_COVER);
                 Uri u = path.startsWith("/") ? Uri.fromFile(new File(path)) : Uri.parse(path);
                 items.add(new MediaItem.Builder().setUri(u).setMediaId(path).setMediaMetadata(md.build()).build());
@@ -217,7 +209,6 @@ public class K7Player extends Plugin {
         final String id = call.getString("bookId", null);
         withCtl(c -> {
             if (c == null) { call.reject("lecteur indisponible"); return; }
-            savePos(true);
             bookId = id;
             c.setMediaItems(items, Math.max(0, Math.min(index, items.size() - 1)), Math.max(0, pos));
             c.setPlaybackSpeed(rate);
@@ -231,7 +222,7 @@ public class K7Player extends Plugin {
     public void play(PluginCall call) { withCtl(c -> { if (c != null) { if (c.getPlaybackState() == Player.STATE_IDLE) c.prepare(); c.play(); } done(call, c); }); }
 
     @PluginMethod
-    public void pause(PluginCall call) { withCtl(c -> { if (c != null) c.pause(); savePos(true); done(call, c); }); }
+    public void pause(PluginCall call) { withCtl(c -> { if (c != null) c.pause(); done(call, c); }); }
 
     @PluginMethod
     public void seek(PluginCall call) {
@@ -253,7 +244,7 @@ public class K7Player extends Plugin {
     public void setVolume(PluginCall call) { final float v = (float) num(call, "volume", 1); withCtl(c -> { if (c != null) c.setVolume(Math.max(0f, Math.min(1f, v))); done(call, c); }); }
 
     @PluginMethod
-    public void stop(PluginCall call) { withCtl(c -> { if (c != null) { savePos(true); c.stop(); c.clearMediaItems(); } bookId = null; done(call, c); }); }
+    public void stop(PluginCall call) { withCtl(c -> { if (c != null) { c.stop(); c.clearMediaItems(); } bookId = null; done(call, c); }); }
 
     @PluginMethod
     public void getState(PluginCall call) { withCtl(c -> done(call, c)); }
@@ -309,23 +300,25 @@ public class K7Player extends Plugin {
         new Thread(() -> {
             if (!root.isDirectory()) { call.reject("Dossier introuvable : " + root.getAbsolutePath()); return; }
             JSArray out = new JSArray();
-            walk(root, root.getName(), out, 0);
+            int errors = walk(root, root.getName(), out, 0);
             JSObject o = new JSObject();
             o.put("root", root.getAbsolutePath());
             o.put("files", out);
+            o.put("errors", errors); // sous-dossiers illisibles : la page ne retire alors aucun livre
             call.resolve(o);
         }).start();
     }
 
-    private void walk(File dir, String rel, JSArray out, int depth) {
-        if (depth > 6) return;
+    private int walk(File dir, String rel, JSArray out, int depth) {
+        if (depth > 6) return 0;
         File[] kids = dir.listFiles();
-        if (kids == null) return;
+        if (kids == null) return 1;
+        int errors = 0;
         Arrays.sort(kids);
         for (File f : kids) {
             String n = f.getName();
             if (n.startsWith(".")) continue;
-            if (f.isDirectory()) { walk(f, rel + "/" + n, out, depth + 1); continue; }
+            if (f.isDirectory()) { errors += walk(f, rel + "/" + n, out, depth + 1); continue; }
             String ext = n.contains(".") ? n.substring(n.lastIndexOf('.') + 1).toLowerCase(Locale.ROOT) : "";
             if (!ext.matches(AUDIO_EXT) && !ext.matches(IMG_EXT)) continue;
             JSObject o = new JSObject();
@@ -336,6 +329,7 @@ public class K7Player extends Plugin {
             o.put("mtime", f.lastModified());
             out.put(o);
         }
+        return errors;
     }
 
     @PluginMethod
@@ -410,7 +404,6 @@ public class K7Player extends Plugin {
     @Override
     protected void handleOnDestroy() {
         main.removeCallbacks(ticker);
-        savePos(true);
         if (ctl != null) { ctl.removeListener(listener); }
         if (future != null) MediaController.releaseFuture(future);
         ctl = null;
