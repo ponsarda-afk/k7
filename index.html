@@ -40,9 +40,10 @@ input:focus,select:focus{border-color:var(--blue)}
 .top{position:sticky;top:0;z-index:20;display:grid;grid-template-columns:46px 1fr 46px;align-items:center;gap:8px;padding:6px 16px;padding-top:max(6px,env(safe-area-inset-top));
   background:rgba(20,22,31,.9);backdrop-filter:blur(10px);border-bottom:1px solid var(--line)}
 .logo{display:flex;align-items:center;justify-content:center;gap:10px;cursor:pointer;justify-self:center}
-.logo svg{width:58px;height:54px;flex:none}
-.logo .cc{align-self:flex-end;margin:0 0 3px -12px;font-size:8px;line-height:1;color:var(--mut,#8b93a7);opacity:.55;pointer-events:none}
-.logo .capy-logo{height:58px;width:auto;flex:none;margin-left:-4px;filter:drop-shadow(0 1px 1px rgba(0,0,0,.4))}
+.lk7{position:relative;flex:none;width:50px;height:70px}
+.logo svg{position:absolute;left:0;bottom:0;width:50px;height:32.4px}
+.logo .cc{align-self:flex-end;margin:0 0 3px -7px;font-size:8px;line-height:1;color:var(--mut,#8b93a7);opacity:.55;pointer-events:none}
+.logo .capy-logo{position:absolute;left:50%;top:0;height:40px;width:auto;transform:translateX(-50%);filter:drop-shadow(0 1px 1px rgba(0,0,0,.4))}
 .wordmark{display:flex;flex-direction:column;line-height:1}
 .wordmark b{font-weight:800;font-size:27px;letter-spacing:.02em;color:var(--accent)}
 .wordmark small{font-weight:600;font-size:10.5px;letter-spacing:.32em;color:var(--muted);margin-top:4px}
@@ -337,7 +338,7 @@ window.addEventListener("unhandledrejection", function(e){ k7diag("promesse : " 
 <header class="top">
   <span aria-hidden="true"></span>
   <div class="logo" id="goLib" role="button" tabindex="0" aria-label="K7 AudioB — retour à l'étagère">
-    <svg viewBox="0 0 68 64" aria-hidden="true" shape-rendering="geometricPrecision"><rect x="1" y="20" width="66" height="42" rx="5" fill="#ff8a1f"/><rect x="7" y="25" width="54" height="16" rx="2.5" fill="#ffd6a8"/><rect x="7" y="36" width="54" height="2" fill="#14161f" opacity=".75"/><rect x="17" y="43" width="34" height="13" rx="4" fill="#14161f"/><circle cx="26" cy="49.5" r="4.2" fill="#ff8a1f"/><circle cx="42" cy="49.5" r="4.2" fill="#ff8a1f"/><circle cx="26" cy="49.5" r="1.7" fill="#14161f"/><circle cx="42" cy="49.5" r="1.7" fill="#14161f"/><path d="M12 62 L16 57 H52 L56 62" fill="#14161f" opacity=".35"/></svg><img class="capy-logo" src="capy-logo.png" alt="" width="136" height="180"><span class="cc" title="CapyCool © 2026 Antoine Ponsard">©</span>
+    <span class="lk7"><svg viewBox="0 0 68 44" aria-hidden="true" shape-rendering="geometricPrecision"><rect x="1" y="1" width="66" height="42" rx="5" fill="#ff8a1f"/><rect x="7" y="6" width="54" height="16" rx="2.5" fill="#ffd6a8"/><rect x="7" y="17" width="54" height="2" fill="#14161f" opacity=".75"/><rect x="17" y="24" width="34" height="13" rx="4" fill="#14161f"/><circle cx="26" cy="30.5" r="4.2" fill="#ff8a1f"/><circle cx="42" cy="30.5" r="4.2" fill="#ff8a1f"/><circle cx="26" cy="30.5" r="1.7" fill="#14161f"/><circle cx="42" cy="30.5" r="1.7" fill="#14161f"/><path d="M12 43 L16 38 H52 L56 43" fill="#14161f" opacity=".35"/></svg><img class="capy-logo" src="capy-logo.png" alt="" width="136" height="180"></span><span class="cc" title="CapyCool © 2026 Antoine Ponsard">©</span>
     <div class="wordmark"><b>K7</b><small>AUDIOB</small></div>
   </div>
   <button class="ib gear" id="btnSettings" title="Réglages" aria-label="Réglages">⚙</button>
@@ -425,7 +426,7 @@ window.addEventListener("unhandledrejection", function(e){ k7diag("promesse : " 
 
 <div class="mini hide" id="mini">
   <div class="cv" id="miniCv"></div>
-  <div class="t"><b id="miniT"></b><span id="miniS"></span></div>
+  <div class="t"><b id="miniT"></b><span id="miniS"></span><div class="pbar"><i id="miniBar" style="width:0"></i></div></div>
   <button id="miniPlay">▶</button>
 </div>
 
@@ -549,15 +550,20 @@ class NativeAudio extends EventTarget { // remplace <audio> : même interface, l
     this._book = null; this._idx = 0; this._dur = 0; this._vol = 1; this._rate = 1; this._src = ""; this._loading = null;
     const on = (ev, f) => { try { const p = K7P.addListener(ev, f); p?.catch?.(e => k7diag("écoute " + ev + " : " + (e.message || e))); } catch(e) { k7diag("écoute " + ev + " : " + e.message); } };
     on("state", s => this._upd(s)); on("time", s => this._upd(s));
-    on("advance", e => { this._idx = e.index; this._dur = 0; this.dispatchEvent(new CustomEvent("k7advance", {detail: e.index})); });
+    on("advance", e => { if (this._loading || e.index === this._idx) return; this._s = {...this._s, index: e.index, position: 0, at: performance.now()}; this._idx = e.index; this._dur = 0; this.dispatchEvent(new CustomEvent("k7advance", {detail: e.index})); });
     on("ended", () => { this._s.playWhenReady = false; this._s.playing = false; this.dispatchEvent(new Event("pause")); this.dispatchEvent(new Event("ended")); });
     on("error", e => { this.error = e; this.dispatchEvent(new Event("error")); });
     setInterval(() => { if (this._s.playing) this.dispatchEvent(new Event("timeupdate")); }, 500);
   }
   _upd(s){
-    if (s.book && this._book && s.book !== this._book) return;
-    const was = this._s; this._s = {...s, at: performance.now()}; this._idx = s.index;
+    if (this._loading || (s.book && this._book && s.book !== this._book)) return; // évènement d'avant le chargement
+    if (s.count === 0 && this._book) { // Android a vidé son lecteur : on garde la dernière position connue
+      const t = this.currentTime, on = this._s.playWhenReady;
+      this._s = {...this._s, position: t, playing: false, playWhenReady: false, at: performance.now()}; if (on) this.dispatchEvent(new Event("pause")); return; }
+    const was = this._s, moved = s.index !== this._idx; this._s = {...s, at: performance.now()};
+    if (moved) { this._idx = s.index; this._dur = 0; }
     if (s.duration > 0) this._dur = s.duration;
+    if (moved) this.dispatchEvent(new CustomEvent("k7advance", {detail: s.index}));
     if (s.playWhenReady !== was.playWhenReady) this.dispatchEvent(new Event(s.playWhenReady ? "play" : "pause"));
     if (s.playing && !was.playing) this.dispatchEvent(new Event("playing"));
     if (Math.abs((s.rate || 1) - this._rate) > 1e-3) { this._rate = s.rate; this.dispatchEvent(new Event("ratechange")); }
@@ -569,23 +575,32 @@ class NativeAudio extends EventTarget { // remplace <audio> : même interface, l
     if (!v) { this._book = null; this._s.playWhenReady = false; K7P.stop().catch(() => {}); return; }
     const m = /^k7:(.+)#(\d+)$/.exec(v), b = m && BOOKS.find(x => x.id === m[1]); if (!b) return;
     const i = +m[2]; this._idx = i; this._dur = b.durations[i] || 0;
-    this._s = {...this._s, index: i, position: 0, at: performance.now()};
-    this._loading = (this._book === b.id ? K7P.seek({index: i, position: 0}) : (this._book = b.id, this._load(b, i)))
+    const t = Math.max(0, +this.startAt || 0); this.startAt = 0;
+    this._s = {...this._s, index: i, position: t, at: performance.now()};
+    this._loading = (this._book === b.id ? this._reseek(b, i, t) : (this._book = b.id, this._load(b, i, t)))
       .catch(e => { this.error = e; this.dispatchEvent(new Event("error")); })
       .finally(() => { this._loading = null; this.dispatchEvent(new Event("loadedmetadata")); });
   }
-  async _load(b, i){
-    const s = await K7P.load({bookId: b.id, uris: b.uris, names: b.files, index: i, position: 0, title: bTitle(b), artist: bAuthor(b),
+  async _reseek(b, i, t){ const s = await K7P.seek({index: i, position: t}); if (!s.count) return this._load(b, i, t);
+    this._s = {...s, index: i, position: t, at: performance.now()}; }
+  adopt(b, s){ // la lecture a continué sans la page : on se raccroche sans rien recharger
+    this._book = b.id; this._src = `k7:${b.id}#${s.index}`; this._idx = s.index; this._dur = s.duration || b.durations[s.index] || 0; this._rate = s.rate || 1;
+    this._s = {...s, at: performance.now()}; }
+  async resync(){ if (this._book && !this._loading) try { this._upd(await K7P.getState()); } catch {} }
+  async _load(b, i, t){
+    const s = await K7P.load({bookId: b.id, uris: b.uris, names: b.files, index: i, position: t, title: bTitle(b), artist: bAuthor(b),
       art: await artB64(b), rate: this._rate, volume: this._vol});
     this._s = {...s, at: performance.now()};
   }
   get duration(){ return this._dur > 0 ? this._dur : NaN; }
   get currentTime(){ const s = this._s; if (s.index !== this._idx) return 0;
-    const t = s.position + (s.playing ? (performance.now() - s.at) / 1000 * (s.rate || 1) : 0); return this._dur ? Math.min(t, this._dur) : t; }
+    const t = s.position + (s.playing ? Math.min(3, (performance.now() - s.at) / 1000) * (s.rate || 1) : 0); return this._dur ? Math.min(t, this._dur) : t; }
   set currentTime(t){ t = Math.max(0, +t || 0); this._s = {...this._s, index: this._idx, position: t, at: performance.now()};
     K7P.seek({index: this._idx, position: t}).catch(() => {}); }
   get paused(){ return !this._s.playWhenReady; }
   async play(){ if (this._loading) await this._loading; if (!this._book) return;
+    const st = await K7P.getState().catch(() => null), b = BOOKS.find(x => x.id === this._book);
+    if (st && !st.count && b) await this._load(b, this._idx, this.currentTime); // lecteur vidé par Android : on recharge où on en était
     if (!this._s.playWhenReady) { this._s.playWhenReady = true; this.dispatchEvent(new Event("play")); }
     await K7P.play(); }
   pause(){ if (this._s.playWhenReady) { this._s.playWhenReady = false; this._s.playing = false; this.dispatchEvent(new Event("pause")); } K7P.pause().catch(() => {}); }
@@ -594,15 +609,34 @@ class NativeAudio extends EventTarget { // remplace <audio> : même interface, l
   get volume(){ return this._vol; }
   set volume(v){ v = Math.max(0, Math.min(1, +v)); if (Math.abs(v - this._vol) < 0.005) return; this._vol = v; K7P.setVolume({volume: v}).catch(() => {}); }
 }
+let SCANNING = false, lastScan = 0;
 async function nativeScan(silent){
+  if (SCANNING || (silent && Date.now() - lastScan < 5000)) return; SCANNING = true;
+  try { await nativeScan1(silent); } finally { SCANNING = false; lastScan = Date.now(); }
+}
+// livre dont tous les fichiers ont disparu du dossier : il quitte l'étagère, mais sa position et ses notes restent en réserve
+async function pruneShelf(root, files){
+  const have = new Set(files.map(f => f.path)), base = root.replace(/\/+$/, "") + "/";
+  const dead = BOOKS.filter(b => b.uris?.length && b.uris.every(u => u.startsWith(base) && !have.has(u)));
+  for (const b of dead) await shelveOff(b);
+  if (dead.length) { render(); renderMini(); toast(dead.length === 1 ? `« ${bTitle(dead[0])} » n'est plus dans le dossier : retiré de l'étagère` : `${dead.length} livres absents du dossier : retirés de l'étagère`, 5000); }
+}
+async function shelveOff(b){
+  if (player.book?.id === b.id) { pause(); A.src = ""; player.book = null; if (!$("#deck").classList.contains("hide")) showLib(); }
+  (STATE.gone ||= {})[b.rel] = bs(b.id); BOOKS = BOOKS.filter(x => x.id !== b.id); await LocalBE.remove(b); Info.del("b:" + b.id);
+}
+async function nativeScan1(silent){
   let ok = false; try { ok = (await K7P.requestFiles()).granted; } catch {}
   if (!ok) { toast("Autorise l'accès aux fichiers audio pour lire ton dossier", 5000); return; }
   const dir = S().nativeDir || "Audiobook"; let r;
   try { r = await K7P.listTree({path: dir}); } catch(e) { if (!silent) toast((e.message || "Dossier introuvable") + " — change le dossier dans ⚙", 6000); return; }
   const files = (r.files || []).map(o => new NativeFile(o));
+  if (!r.errors) await pruneShelf(r.root, files); // lecture partielle du dossier : on ne retire rien
   if (!files.some(f => AUDIO_RE.test(f.name))) { if (!silent) toast(`Aucun livre audio dans « ${dir} »`); return; }
   setSetting({nativeScanned: true});
-  const g = filesToGroups(files, true, silent);
+  let g = filesToGroups(files, true, silent); const hid = STATE.hidden ||= {};
+  if (silent) { g = g.filter(x => !hid[x.path]); if (g.length && !$("#veil").classList.contains("hide")) return; } // une fiche est ouverte : au prochain passage
+  else for (const x of g) delete hid[x.path];
   if (g.length) await importGroups(g); else if (!silent) toast(`Rien de nouveau dans « ${dir} »`);
 }
 const sliceBuf = (blob, a, n) => blob.native ? blob.range(a, n) : blob.slice(a, a+n).arrayBuffer();
@@ -744,6 +778,7 @@ async function importGroups(groups){
     if (cover) await IDB.put("covers", id, cover);
     const meta = {id, title, author, narrator: reader || tags.composer || "", genre: tags.genre || "", year: (tags.year||"").slice(0,4),
       files: audio.map(f=>f.name), ...(audio[0].native ? {uris: audio.map(f => f.path)} : {}), durations, duration: durations.reduce((a,x)=>a+x,0), chapters, has_cover: !!cover, mtime: Date.now()/1000, rel: g.path || g.name || title, series};
+    if (STATE.gone?.[meta.rel]) { STATE.books[id] = STATE.gone[meta.rel]; delete STATE.gone[meta.rel]; LocalBE.persist(true); }
     await IDB.put("books", id, meta); BOOKS.push({...meta, src:"local"}); made.push(meta);
   }
   await LocalBE.warmCovers(); closeSheet(); render();
@@ -948,7 +983,7 @@ function render(){
 
   // reprise rapide
   const last = BOOKS.filter(b => bs(b.id).last && bStatus(b) === "en-cours").sort((a,b) => bs(b.id).last - bs(a.id).last)[0];
-  $("#resume").innerHTML = last ? `<div class="resume"><div class="cv" style="${coverOf(last) ? `background-image:url('${coverOf(last)}')` : `background:${bColor(last)}`}"></div>
+  $("#resume").innerHTML = last && !player.book ? `<div class="resume"><div class="cv" style="${coverOf(last) ? `background-image:url('${coverOf(last)}')` : `background:${bColor(last)}`}"></div>
      <div class="t"><span>Reprendre</span><b>${esc(bTitle(last))}</b><span>${esc(bAuthor(last))} · reste ${fmtLong(bDur(last) - bPosSec(last))}</span>
      <div class="pbar"><i style="width:${bProg(last)*100}%"></i></div></div>
      <button class="bigplay" data-resume="${last.id}">▶</button></div>` : "";
@@ -1049,12 +1084,13 @@ async function openBook(b, autoplay){
 }
 async function loadFile(i, t, autoplay){
   const b = player.book; player.loading = true; player.file = i;
+  const cap = b.durations[i] > 0 ? Math.max(0, b.durations[i] - 0.5) : Infinity; if (NATIVE) A.startAt = Math.min(t || 0, cap);
   try { A.src = await BE.audioSrc(b, i); } catch(e) { toast("Fichier introuvable : " + b.files[i]); player.loading = false; return; }
   A.playbackRate = (S().speedPerBook && bs(b.id).speed) || S().speed || 1; A.defaultPlaybackRate = A.playbackRate;
   await new Promise(res => { const ok = () => { A.removeEventListener("loadedmetadata", ok); res(); }; A.addEventListener("loadedmetadata", ok); A.addEventListener("error", ok, {once:true}); });
   if (isFinite(A.duration) && A.duration > 0 && Math.abs((b.durations[i]||0) - A.duration) > 1.5 && !(b.durations[i] > 0)) {
     b.durations[i] = A.duration; b.duration = bDur(b); BE.reportDuration(b, i, A.duration); }
-  try { A.currentTime = Math.max(0, Math.min(t, (A.duration || t+1) - 0.5)); } catch {}
+  if (!NATIVE) try { A.currentTime = Math.max(0, Math.min(t, (A.duration || t+1) - 0.5)); } catch {}
   player.loading = false; drawTicks(); updateUI();
   if (autoplay || player.wantPlay) play(true);
 }
@@ -1085,7 +1121,7 @@ if (NATIVE) A.addEventListener("k7advance", e => { if (!player.book) return; pla
 A.addEventListener("ended", async () => {
   const b = player.book; if (NATIVE) player.file = b.files.length - 1;
   if (player.file < b.files.length - 1) { await loadFile(player.file + 1, 0, true); }
-  else { player.wantPlay = false; setBook(b.id, {status:"termine", pos:{file:0, t:0}, done: Date.now()}); clunk(true); toast("🎉 Livre terminé — rangé dans « Terminés »"); updateUI(); }
+  else { player.wantPlay = false; setBook(b.id, {status:"termine", pos:{file:0, t:0}, posAt: Date.now(), done: Date.now()}); BE.persist(true); clunk(true); toast("🎉 Livre terminé — rangé dans « Terminés »"); updateUI(); }
 });
 A.addEventListener("play", () => { updateUI(); hiss(true); });
 A.addEventListener("pause", () => { updateUI(); hiss(false); });
@@ -1093,17 +1129,19 @@ A.addEventListener("ratechange", updateUI);
 let lastSave = 0;
 A.addEventListener("timeupdate", () => { if (Date.now() - lastSave > 5000 && !A.paused) savePos(); checkSleep(); });
 function savePos(now){ if (!player.book || player.loading) return; lastSave = Date.now();
+  if (NATIVE) { if (A._loading || A._book !== player.book.id) return; player.file = A._idx; }
   const pos = {file: player.file, t: Math.round(A.currentTime*10)/10}, last = Date.now();
   try { localStorage.setItem("k7pos", JSON.stringify({id: player.book.id, pos, last})); } catch {}
-  setBook(player.book.id, {pos, last}); if (now === true) BE.persist(true); }
-document.addEventListener("visibilitychange", () => { if (document.hidden) savePos(true); });
+  setBook(player.book.id, {pos, last, posAt: last}); if (now === true) BE.persist(true); }
+document.addEventListener("visibilitychange", () => { if (document.hidden) savePos(true);
+  else if (NATIVE) { A.resync(); if (S().nativeScanned) nativeScan(true); } }); // au retour : vraie position + dossier relu
 window.addEventListener("pagehide", () => savePos(true));
 window.addEventListener("freeze", () => savePos(true));
 // lecture coupée par une erreur (fichier, décodage, Android) : on recharge au bon endroit et on relance, 3 essais max
 let retries = 0;
 A.addEventListener("error", () => { if (!player.book || player.loading || !player.wantPlay || retries >= 3) return; retries++;
   const p = bs(player.book.id).pos || {file: player.file, t: 0};
-  setTimeout(() => loadFile(player.file, p.file === player.file ? p.t : 0, true), 800 * retries); });
+  setTimeout(() => { if (NATIVE) A._book = null; loadFile(p.file, p.t || 0, true); }, 800 * retries); });
 A.addEventListener("playing", () => { retries = 0; });
 
 /* --- maintien FF / REW = défilement rapide --- */
@@ -1199,6 +1237,7 @@ function renderMini(){
   m.classList.remove("hide"); const cv = coverOf(b);
   $("#miniCv").style.cssText = cv ? `background-image:url('${cv}')` : `background:${bColor(b)}`;
   $("#miniT").textContent = bTitle(b); $("#miniS").textContent = `${fmt(gpos(), true)} · reste ${fmtLong((bDur(b) - gpos())/(A.playbackRate||1))}`;
+  $("#miniBar").style.width = bProg(b) * 100 + "%";
   $("#miniPlay").textContent = A.paused ? "▶" : "❚❚";
 }
 function showDeck(){ if (!player.book) return; $("#lib").classList.add("hide"); $("#deck").classList.remove("hide"); setTimeout(keepAwake, 0); renderMini(); drawDeckStatic(); updateUI(); window.scrollTo(0,0); }
@@ -1888,10 +1927,9 @@ function openBookSheet(b, fresh){
     closeSheet(); render(); if (player.book?.id === b.id) { drawDeckStatic(); updateUI(); mediaMeta(); } toast("Fiche enregistrée");
   };
   $("#bkDos").onclick = () => openDossier(b);
-  $("#bkReset").onclick = () => { setBook(b.id, {pos: {file:0, t:0}, status: "a-lire"}); if (player.book?.id === b.id) seekG(0); closeSheet(); render(); };
-  if ($("#bkDel")) $("#bkDel").onclick = async () => { if (!confirm(`Supprimer « ${bTitle(b)} » de l'appli ? (les fichiers copiés seront effacés)`)) return;
-    if (player.book?.id === b.id) { pause(); A.src = ""; player.book = null; }
-    await LocalBE.remove(b); Info.del("b:" + b.id); BOOKS = BOOKS.filter(x => x.id !== b.id); closeSheet(); showLib(); toast("Livre supprimé"); };
+  $("#bkReset").onclick = () => { setBook(b.id, {pos: {file:0, t:0}, posAt: Date.now(), status: "a-lire"}); if (player.book?.id === b.id) seekG(0); closeSheet(); render(); };
+  if ($("#bkDel")) $("#bkDel").onclick = async () => { if (!confirm(`Supprimer « ${bTitle(b)} » de l'appli ? ${b.uris ? "(le fichier reste dans ton dossier ; « Charger mon dossier » le fera revenir)" : "(les fichiers copiés seront effacés)"}`)) return;
+    if (b.uris) (STATE.hidden ||= {})[b.rel] = 1; await shelveOff(b); closeSheet(); showLib(); toast("Livre supprimé"); };
 }
 
 async function openSettings(){
@@ -2002,7 +2040,7 @@ const timeout = (p, ms) => Promise.race([p, new Promise((_, rej) => setTimeout((
   try { await BE.load(); } catch(e) { toast("Erreur de chargement : " + e.message, 6000); }
   try { const k = JSON.parse(localStorage.getItem("k7pos") || "null");
     if (k && STATE.books && BOOKS.some(b => b.id === k.id)) { const st = bs(k.id);
-      if (!(st.last >= k.last)) { st.pos = k.pos; st.last = k.last; BE.persist(true); } } } catch {}
+      if (!((st.posAt || st.last) >= k.last)) { st.pos = k.pos; st.last = st.posAt = k.last; BE.persist(true); } } } catch {}
   step = "pochettes"; await LocalBE.warmCovers(); step = "fiches"; await Info.loadAll(); step = "noms";
   for (const b of BOOKS) { // noms à points/tirets bas importés avant la correction
     if (!/\p{L}[._]\p{L}|_| [-–—] /u.test(b.title + " " + b.author) || /\.\s|\b\p{L}\.\p{L}\./u.test(b.author)) continue;
@@ -2013,7 +2051,7 @@ const timeout = (p, ms) => Promise.race([p, new Promise((_, rej) => setTimeout((
     LocalBE.saveMeta(b);
   }
   step = "positions"; if (NATIVE) { try { const lp = await timeout(K7P.lastPositions(), 2500); // positions gardées par Android si la page a été coupée
-      for (const [id, p] of Object.entries(lp || {})) if (BOOKS.some(b => b.id === id)) { const st = bs(id); if (!(st.last >= p.last)) { st.pos = {file: p.file, t: p.t}; st.last = p.last; } }
+      for (const [id, p] of Object.entries(lp || {})) if (BOOKS.some(b => b.id === id)) { const st = bs(id); if (!((st.posAt || st.last) >= p.last)) { st.pos = {file: p.file, t: p.t}; st.last = st.posAt = p.last; } }
       BE.persist(true); } catch {} }
   else if ("serviceWorker" in navigator && location.protocol === "https:") navigator.serviceWorker.register("sw.js").catch(()=>{});
   step = "volume"; try { A.volume = S().vol ?? 1; } catch {}
@@ -2024,7 +2062,12 @@ const timeout = (p, ms) => Promise.race([p, new Promise((_, rej) => setTimeout((
   if (S().nag !== false && BOOKS.length && Date.now() - (S().lastBackup || 0) > 14 * 864e5 && Date.now() - (S().backupNag || 0) > 3 * 864e5) {
     setSetting({backupNag: Date.now()}); setTimeout(() => toast(S().lastBackup ? "💾 Pense à refaire une sauvegarde (⚙ → Sauvegarder)" : "💾 Aucune sauvegarde : ⚙ → Sauvegarder, ça prend 2 secondes", 6000), 2500); }
   const last = BOOKS.filter(b => bs(b.id).last).sort((a,b) => bs(b.id).last - bs(a.id).last)[0];
-  if (last) { player.book = last; const p = bs(last.id).pos || {file:0,t:0}; loadFile(Math.min(p.file, last.files.length-1), p.t||0, false).then(() => { mediaMeta(); renderMini(); }); }
+  let live = null; if (NATIVE) try { live = await timeout(K7P.getState(), 2500); } catch {}
+  const lb = live?.count && live.state !== 4 && live.book && BOOKS.find(b => b.id === live.book); // state 4 = livre fini
+  if (player.book) return; // un livre a été ouvert entre-temps
+  $("#resume").innerHTML = "";
+  if (lb) { player.book = lb; A.adopt(lb, live); player.file = live.index; player.wantPlay = live.playWhenReady; savePos(); drawTicks(); updateUI(); mediaMeta(); renderMini(); }
+  else if (last) { player.book = last; const p = bs(last.id).pos || {file:0,t:0}; loadFile(Math.min(p.file, last.files.length-1), p.t||0, false).then(() => { mediaMeta(); renderMini(); }); }
 })();
 </script>
 </body>
